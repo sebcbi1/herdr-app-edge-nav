@@ -12,7 +12,7 @@
 // It draws nothing: the copy only exists so key commands have somewhere to go.
 
 import { View, div } from "gpui-kit";
-import { nextCommand, focused, run, panes, spaces, keys, hc } from "herdr";
+import { nextCommand, focused, run, panes, spaces, keys, hc, exec, home } from "herdr";
 
 // Options.
 const TRAVERSE_TABS = true;   // left/right at an edge crosses into the adjacent tab
@@ -58,10 +58,29 @@ function boundChord(direction) {
   return (b?.keys ?? `ctrl-${direction}`).replace(/-(?=.)/g, "+");
 }
 
+async function forwardToNeovim(terminal, direction) {
+  if (!/^t[0-9a-z]+$/.test(terminal)) return false;
+
+  try {
+    const info = await hc(["get", terminal, "--json"]);
+    if (info.code !== 0) return false;
+    const pid = JSON.parse(info.stdout).foreground?.pid;
+    if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+
+    const socket = `${home()}/.cache/herdr-edge-nav/${terminal}-${pid}.sock`;
+    const expr = `luaeval("require('herdr-app-edge-nav').forward('${direction}')")`;
+    const result = await exec("nvim", ["--server", socket, "--remote-expr", expr]);
+    return result.code === 0 && Number(result.stdout) > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function nav(direction, vimAware, cx) {
   const pane = panes().find((p) => p.focused);
 
   if (vimAware && pane?.terminal && VIM.has(pane.program?.key)) {
+    if (pane.program.key === "nvim" && await forwardToNeovim(pane.terminal, direction)) return;
     await hc(["keys", pane.terminal, boundChord(direction)]);
     return;
   }

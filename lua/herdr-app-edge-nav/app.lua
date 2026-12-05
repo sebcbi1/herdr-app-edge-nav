@@ -58,6 +58,33 @@ function M.detect()
   return detected
 end
 
+local socket
+
+function M.listen()
+  local id = vim.env.HC_TERMINAL_ID
+  if socket or not id or not id:match('^t[0-9a-z]+$') then
+    return
+  end
+
+  local dir = vim.fn.expand('~/.cache/herdr-edge-nav')
+  vim.fn.mkdir(dir, 'p', 448)
+  local stat = vim.uv.fs_lstat(dir)
+  if not stat or stat.type ~= 'directory' or stat.uid ~= vim.uv.getuid() or bit.band(stat.mode, 511) ~= 448 then
+    return
+  end
+  -- Herdr sees the foreground TUI, which can run in a separate process.
+  local pid = vim.fn.getpid()
+  for _, ui in ipairs(vim.api.nvim_list_uis()) do
+    local channel = vim.api.nvim_get_chan_info(ui.chan)
+    local client = channel.client
+    if channel.stream == 'stdio' and client and client.name == 'nvim-tui' and client.attributes and client.attributes.pid then
+      pid = client.attributes.pid
+      break
+    end
+  end
+  socket = vim.fn.serverstart(('%s/%s-%d.sock'):format(dir, id, pid))
+end
+
 ---Hand the move to the app's edge-nav mod. Asynchronous: Neovim doesn't wait
 ---for the app to switch panes, tabs or spaces.
 ---@param direction '"left"'|'"right"'|'"up"'|'"down"'

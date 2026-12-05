@@ -14,6 +14,11 @@ local M = {}
 local DIRECTIONS = { 'left', 'down', 'up', 'right' }
 local mapped = {}
 
+function M.forward(direction)
+  local lhs = mapped[direction]
+  return lhs and vim.api.nvim_input(lhs) or 0
+end
+
 for _, direction in ipairs(DIRECTIONS) do
   M['move_cursor_' .. direction] = function(opts)
     local ok, err = pcall(nav.move_cursor, direction, opts)
@@ -33,7 +38,7 @@ function M.setup(opts)
     return
   end
 
-  for _, lhs in ipairs(mapped) do
+  for _, lhs in pairs(mapped) do
     pcall(vim.keymap.del, 'n', lhs)
   end
   mapped = {}
@@ -42,10 +47,20 @@ function M.setup(opts)
     local lhs = config.chord_to_nvim(chord)
     if lhs then
       vim.keymap.set('n', lhs, M['move_cursor_' .. direction], { desc = 'Navigate ' .. direction .. ' (Herdr.app edge nav)' })
-      mapped[#mapped + 1] = lhs
+      mapped[direction] = lhs
     else
       vim.notify(('herdr-app-edge-nav: cannot map chord %q (edge-nav.%s)'):format(chord, direction), vim.log.levels.WARN)
     end
+  end
+  if vim.v.vim_did_enter == 0 then
+    vim.api.nvim_create_autocmd('VimEnter', {
+      once = true,
+      callback = function()
+        pcall(app.listen)
+      end,
+    })
+  else
+    pcall(app.listen)
   end
 end
 
