@@ -16,7 +16,7 @@ Nothing new on screen. The mod's single copy is a 0px block docked at the bottom
 - **At the first/last tab or space,** with `WRAP`: selects the last/first one, then walks `pane.go` in the opposite direction until focus stops moving. Focus lands on the pane nearest the side you came from: wrap rightwards and you land on the leftmost pane.
 - **One tab or space only,** with `WRAP`: walks to the opposite pane edge of the current tab.
 - **`TRAVERSE_TABS` / `TRAVERSE_SPACES` = false:** no crossing on that axis. With `WRAP` it walks to the opposite pane edge; without it, nothing happens.
-- **Focused pane runs nvim/vim** (`program.key` is `nvim`, `vim` or `vi`) **and the command is a plain direction:** the bound chord is sent into the terminal with `hc keys <terminal> ctrl+left`, and nothing else happens. The Neovim plugin calls back with `edge-nav.cross-<direction>` at its window edge.
+- **Focused pane runs nvim/vim** (`program.key` is `nvim`, `vim` or `vi`) **and the command is a plain direction:** the bound chord is sent into the terminal with `terminal.send_key {keys, terminal}` when available. On older apps it tries local Neovim RPC, then falls back to `hc keys`. The Neovim plugin calls back with `edge-nav.cross-<direction>` at its window edge.
 - Agent statuses play no part.
 
 ## Built from
@@ -24,15 +24,15 @@ Nothing new on screen. The mod's single copy is a 0px block docked at the bottom
 - `mods/edge-nav/mod.json`: `{ "place": "bottom", "size": 0, "title": "Edge Nav" }`. On first sight, Herdr wraps the shown layout's root and appends `{ "type": "block", "size": {"px": 0}, "content": {"mod": "edge-nav"} }`.
 - `mods/edge-nav/main.js`: a `View` whose `render()` returns `div()`. `init` runs `cx.spawn` with a `for (;;) { await nextCommand() }` loop.
   - Commands: `left|right|up|down` (Neovim-aware) and `cross-left|right|up|down` (never forwarded).
-  - Uses `herdr`: `nextCommand`, `focused`, `panes`, `spaces`, `keys`, `hc`, `run`.
-  - Commands it runs: `pane.go {direction}`, `tab.select {id}`, `space.select {id}`.
+  - Uses `herdr`: `nextCommand`, `focused`, `panes`, `spaces`, `keys`, `commands`, `hc`, `run`, `exec`, `home`.
+  - Commands it runs: `terminal.send_key {keys, terminal}`, `pane.go {direction}`, `tab.select {id}`, `space.select {id}`.
   - `go(direction)`: reads `focused().pane`, runs `pane.go`, then polls `focused().pane` every 4 ms (`cx.sleep(4)`) for up to `SETTLE_MS = 150`. Returns whether it changed.
   - `walkToEdge(direction)`: calls `go()` until it returns false, at most 64 times.
   - After `tab.select`/`space.select`, polls `focused().tab`/`.space` the same way before walking.
   - Options are constants at the top: `TRAVERSE_TABS`, `TRAVERSE_SPACES`, `WRAP` (all `true`).
-  - The chord forwarded to Neovim is the `keys()` entry whose action is `edge-nav.<direction>`, with `-` turned into `+` (`ctrl-left` → `ctrl+left`).
+  - The chord forwarded to Neovim is the `keys()` entry whose action is `edge-nav.<direction>`, with `-` turned into `+` only for `hc keys` (`ctrl-left` → `ctrl+left`).
 - `keys.json`: `global` `ctrl-left/right/up/down` → `edge-nav.left/right/up/down`.
-- Runs a program: `hc keys` (herdr-core), only for nvim/vim panes. No network, and no files outside its folder.
+- On apps without `terminal.send_key`, uses `hc get` to find the foreground Neovim process and `nvim --server` to reach its socket. Uses `hc keys` for Vim or an unavailable socket.
 - Neovim plugin (same repo): `plugin/herdr-app-edge-nav.lua` calls `setup()` when `HC_TERMINAL_ID` is set. `setup()` checks that `hc get $HC_TERMINAL_ID --json` has a `herdr.space` label and that `herdr-app` is installed. It then maps the `edge-nav.<direction>` chords from the app's `keys.json` (`ctrl-left` → `<C-Left>`) to `move_cursor_<direction>`, which runs `wincmd h/j/k/l`. At Neovim's edge it calls `herdr-app do edge-nav.cross-<direction>` (async `vim.system`).
 
 ## Watch out

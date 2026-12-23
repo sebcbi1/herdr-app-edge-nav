@@ -90,15 +90,13 @@ In a terminal Herdr.app shows (a herdr-core terminal with the app's `herdr.space
 
 ```text
 ctrl-left in a pane running nvim
-  └─ edge-nav mod: focused program is nvim → forward ctrl+left over Neovim RPC
+  └─ edge-nav mod: focused program is nvim → terminal.send_key
        └─ nvim plugin: a window to the left? → move inside nvim
                        at nvim's edge?      → herdr-app do edge-nav.cross-left
                                                 └─ mod: pane / tab / space / wrap
 ```
 
-The local Neovim plugin creates an RPC socket under `~/.cache/herdr-edge-nav/`
-so the mod can forward shortcuts immediately. When the socket is unavailable,
-the mod falls back to `hc keys`.
+The Neovim plugin creates the compatibility socket under `~/.cache/herdr-edge-nav/`.
 
 Anywhere else it does nothing: no keymaps. The only cost is one `hc get` when `HC_TERMINAL_ID` is set.
 

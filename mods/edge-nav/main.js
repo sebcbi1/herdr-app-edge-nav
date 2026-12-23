@@ -12,7 +12,7 @@
 // It draws nothing: the copy only exists so key commands have somewhere to go.
 
 import { View, div } from "gpui-kit";
-import { nextCommand, focused, run, panes, spaces, keys, hc, exec, home } from "herdr";
+import { nextCommand, focused, run, panes, spaces, keys, commands, hc, exec, home } from "herdr";
 
 // Options.
 const TRAVERSE_TABS = true;   // left/right at an edge crosses into the adjacent tab
@@ -52,10 +52,9 @@ async function settleOn(read, id, cx) {
   while (read() !== id && Date.now() < until) await cx.sleep(4);
 }
 
-// The chord bound to edge-nav.<direction> ("ctrl-left"), as hc spells it ("ctrl+left").
 function boundChord(direction) {
   const b = keys().find((k) => k.action === `edge-nav.${direction}`);
-  return (b?.keys ?? `ctrl-${direction}`).replace(/-(?=.)/g, "+");
+  return b?.keys ?? `ctrl-${direction}`;
 }
 
 async function forwardToNeovim(terminal, direction) {
@@ -80,8 +79,13 @@ async function nav(direction, vimAware, cx) {
   const pane = panes().find((p) => p.focused);
 
   if (vimAware && pane?.terminal && VIM.has(pane.program?.key)) {
+    const chord = boundChord(direction);
+    if (commands().some((command) => command.name === "terminal.send_key")) {
+      run("terminal.send_key", { terminal: pane.terminal, keys: chord });
+      return;
+    }
     if (pane.program.key === "nvim" && await forwardToNeovim(pane.terminal, direction)) return;
-    await hc(["keys", pane.terminal, boundChord(direction)]);
+    await hc(["keys", pane.terminal, chord.replace(/-(?=.)/g, "+")]);
     return;
   }
 
